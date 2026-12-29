@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Neon City</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script>
+var EYE_HEIGHT = 0.5; // bigger = taller
+var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+
+AFRAME.registerComponent('gtag', {
+  init: function () {
+    var scene = this.el.sceneEl, boxes = this.boxes = [];
+    function mesh(geo, mat, x, y, z) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      scene.object3D.add(m);
+      return m;
+    }
+    // visual, glowing, and solid boxes
+    function v(x,y,z,w,h,d,c) {
+      return mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color:c}), x,y,z);
+    }
+    function g(x,y,z,w,h,d,c) {
+      return mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshBasicMaterial({color:c}), x,y,z);
+    }
+    function s(x,y,z,w,h,d,c) {
+      v(x,y,z,w,h,d,c);
+      boxes.push(new THREE.Box3().setFromCenterAndSize(V(x,y,z), V(w,h,d)));
+    }
+    function sign(text, x, y, z, turn, color) {
+      var t = document.createElement('a-text');
+      t.setAttribute('value', text);
+      t.setAttribute('align', 'center');
+      t.setAttribute('color', color);
+      t.setAttribute('width', 10);
+      t.setAttribute('position', x+' '+y+' '+z);
+      t.setAttribute('rotation', '0 '+turn+' 0');
+      scene.appendChild(t);
+    }
+
+    // street
+    s(0,-0.5,-8, 40,1,50, '#1c1b26');
+    for (var z = 12; z > -30; z -= 3) g(0,0.01,z, 0.15,0.01,1.4, '#fcee09');
+    [-2.7, 2.7].forEach(function (x) {
+      g(x,0.01,-9, 0.08,0.01,36, '#00e5ff');
+      [-1,-9,-17].forEach(function (z) {
+        s(x,1.4,z, 0.12,2.8,0.12, '#55556a');
+        g(x,2.85,z, 0.35,0.15,0.35, '#fff1b8');
+      });
+    });
+
+    function building(cx, cz, dir, wall, neon, name, inside) {
+      var front = cx + dir*2.9;
+      s(cx - dir*2.9,1.75,cz, 0.2,3.5,6, wall);
+      s(cx,1.75,cz-2.9, 6,3.5,0.2, wall);
+      s(cx,1.75,cz+2.9, 6,3.5,0.2, wall);
+      s(front,1.75,cz-1.9, 0.2,3.5,2.2, wall);
+      s(front,1.75,cz+1.9, 0.2,3.5,2.2, wall);
+      s(front,2.75,cz, 0.2,1.5,1.6, wall);
+      s(cx,3.6,cz, 6,0.2,6, wall);
+      v(cx,0.01,cz, 5.8,0.02,5.8, '#4a3b52');
+      // door trim, sign, ceiling light
+      g(front+dir*0.12,2.05,cz, 0.06,0.1,1.8, neon);
+      [-0.85,0.85].forEach(function (o) { g(front+dir*0.12,1,cz+o, 0.06,2,0.1, neon); });
+      sign(name, front+dir*0.15, 2.75, cz, dir*90, neon);
+      g(cx,3.45,cz, 1.6,0.08,0.3, '#fff1d0');
+      var light = new THREE.PointLight(neon, 6, 7);
+      light.position.set(cx, 2.8, cz);
+      scene.object3D.add(light);
+      // upper floors
+      var top = 6 + Math.abs(cz) % 5;
+      v(cx,3.7+top/2,cz, 5.6,top,5.6, '#1b1830');
+      for (var y = 4.5; y < 3.5+top; y += 1.4) {
+        [-1.6,0,1.6].forEach(function (o) {
+          g(cx+dir*2.82,y,cz+o, 0.04,0.7,0.9, (y+o) % 2 > 0.5 ? '#ffd98a' : '#2d4a7a');
+        });
+      }
+      // furniture: u = distance toward the back, w = sideways
+      inside(function (kind, u, y, w, du, h, dw, c) {
+        kind(cx - dir*u, y, cz + w, du, h, dw, c);
+      });
+    }
+
+    building(-6,-5, 1, '#6b4a5e', '#ff2bd6', 'APARTMENT', function (f) {
+      f(s, 2,0.25,-1.7, 1.4,0.5,2, '#4b5d9e');     // bed
+      f(v, 2.4,0.57,-2.3, 0.5,0.14,0.6, '#f4f0e8'); // pillow
+      f(s, 2.3,0.35,1.5, 0.8,0.7,2, '#8a3f5c');    // sofa
+      f(v, 2.65,0.9,1.5, 0.2,0.5,2, '#8a3f5c');
+      f(s, 0.8,0.25,1.5, 0.7,0.5,1.1, '#7a5638');  // table
+      f(g, 2.75,1.8,0, 0.04,0.8,1.4, '#3ad6ff');   // tv
+      f(v, 0.6,0.04,0, 2,0.02,2, '#c9486b');       // rug
+      f(v, 2.3,0.2,-0.3, 0.3,0.4,0.3, '#a4603a');  // plant
+      f(v, 2.3,0.65,-0.3, 0.45,0.5,0.45, '#3f9b55');
+    });
+    building(6,-5, -1, '#7a3b32', '#fcee09', 'NOODLE BAR', function (f) {
+      f(s, 1.2,0.45,0, 0.7,0.9,4, '#8b5a34');      // counter
+      [-1.4,0,1.4].forEach(function (w) {
+        f(s, 0.3,0.25,w, 0.4,0.5,0.4, '#c23b3b');  // stools
+        f(v, 1.2,0.98,w, 0.3,0.14,0.3, '#f4f0e8'); // bowls
+        f(g, 0.9,2.3,w, 0.3,0.35,0.3, '#ff5a3c');  // lanterns
+      });
+      [1,1.7].forEach(function (y) {
+        f(v, 2.65,y,0, 0.3,0.06,4, '#5a3a24');     // shelves
+        [-1.5,-0.9,-0.3,0.3,0.9,1.5].forEach(function (w) {
+          f(g, 2.65,y+0.2,w, 0.14,0.32,0.14, w > 0 ? '#5ce08a' : '#ffb347');
+        });
+      });
+    });
+    building(-6,-13, 1, '#8fa3ad', '#00e5ff', 'CYBER CLINIC', function (f) {
+      f(s, 0.8,0.3,0, 1.6,0.6,0.8, '#d8e2e8');     // surgery chair
+      f(v, 1.7,0.85,0, 0.3,0.8,0.8, '#d8e2e8');
+      f(v, 0.8,1.9,0.7, 0.1,1.4,0.1, '#66707a');
+      f(g, 0.8,2.5,0.3, 0.3,0.12,0.9, '#c8fbff');  // surgery lamp
+      f(s, 2.4,0.5,-1.8, 0.7,1,1.6, '#5d6b78');    // cabinet
+      f(s, 2.4,0.5,1.8, 0.7,1,1.6, '#5d6b78');
+      [-1.8,1.8].forEach(function (w) { f(g, 2.7,1.6,w, 0.04,0.6,0.9, '#39ffb0'); });
+    });
+    building(6,-13, -1, '#33245c', '#9d4bff', 'ARCADE', function (f) {
+      [-2,-0.8,0.4,1.6].forEach(function (w, i) {
+        f(s, 2.3,0.8,w, 0.8,1.6,0.8, '#221a3d');   // machines
+        f(g, 1.88,1.15,w, 0.04,0.5,0.6, ['#ff2bd6','#00e5ff','#fcee09','#39ff6a'][i]);
+      });
+      f(s, 0.4,0.4,0, 1,0.8,1.8, '#1f6f8b');       // game table
+      f(g, 0.4,0.82,0, 0.8,0.02,1.6, '#7ff6ff');
+    });
+
+    // distant skyline
+    for (var i = 0; i < 24; i++) {
+      var a = i / 24 * Math.PI * 2, h = 10 + (i*7) % 15;
+      var x = Math.cos(a)*30, tz = -8 + Math.sin(a)*34;
+      v(x,h/2,tz, 4,h,4, '#161230');
+      for (var y = 3; y < h; y += 4) g(x,y,tz, 4.05,0.2,4.05, ['#ff2bd6','#00e5ff','#9d4bff'][i%3]);
+    }
+
+    this.hands = ['#left','#right'].map(function (id, i) {
+      var el = document.querySelector(id);
+      return {el: el, side: i ? 1 : -1, arm: document.querySelector(i ? '#armR' : '#armL'), anchor: null};
+    });
+    this.head = document.querySelector('#head');
+    this.cat = document.querySelector('#cat');
+    this.body = document.querySelector('#body');
+    this.vel = V(0,0,0);
+    this.hands[1].el.addEventListener('abuttondown', function () {
+      var xr = scene.renderer.xr;
+      var y = document.querySelector('#head').object3D.position.y;
+      var shift = new XRRigidTransform({x:0, y:y - EYE_HEIGHT, z:0});
+      var space = xr.getReferenceSpace().getOffsetReferenceSpace(shift);
+      xr.setReferenceSpace(space);
+      scene.systems['tracked-controls-webxr'].referenceSpace = space;
+    });
+  },
+
+  touch: function (p, R) {
+    var c = V(0,0,0);
+    for (var i = 0; i < this.boxes.length; i++) {
+      var box = this.boxes[i];
+      var d = box.clampPoint(p, c).distanceTo(p);
+      if (d >= R) continue;
+      var n = V(0,0,0);
+      if (d > 0) n.subVectors(p, c).divideScalar(d);
+      else {
+        var best = Infinity;
+        ['x','y','z'].forEach(function (a) {
+          [[box.min[a],-1],[box.max[a],1]].forEach(function (f) {
+            var gap = Math.abs(p[a] - f[0]);
+            if (gap < best) { best = gap; n.set(0,0,0)[a] = f[1]; c.copy(p)[a] = f[0]; }
+          });
+        });
+      }
+      return {point: c.addScaledVector(n, R), normal: n};
+    }
+    return null;
+  },
+
+  tick: function (time, ms) {
+    if (!this.el.sceneEl.is('vr-mode')) return;
+    var dt = Math.min(ms / 1000, 0.05), self = this;
+    var rig = this.el.object3D.position, move = V(0,0,0), count = 0;
+    this.hands.forEach(function (h) {
+      var local = h.el.object3D.position;
+      var step = local.clone().sub(h.last || local);
+      h.last = local.clone();
+      var p = local.clone().add(rig);
+      if (h.anchor && (step.dot(h.normal) > 0.001 || p.distanceTo(h.anchor) > 0.4)) h.anchor = null;
+      if (!h.anchor) {
+        var hit = self.touch(p, 0.05);
+        if (hit && step.dot(hit.normal) <= 0.001) { h.anchor = hit.point; h.normal = hit.normal; }
+      }
+      if (h.anchor) { move.add(h.anchor.clone().sub(p)); count++; }
+    });
+    if (count) {
+      move.divideScalar(count);
+      rig.add(move);
+      this.vel.lerp(move.divideScalar(dt), 0.35).clampLength(0, 7);
+    } else {
+      this.vel.y -= 9.8 * dt;
+      rig.addScaledVector(this.vel, dt);
+    }
+
+    var head = this.head.object3D.position;
+    var height = Math.max(head.y - 0.15, 0.3);
+    var low = Math.min(0.15, height / 2), high = Math.max(height - 0.15, low);
+    [low, (low+high)/2, high].forEach(function (up) {
+      var point = V(head.x + rig.x, rig.y + up, head.z + rig.z);
+      var hit = self.touch(point, low);
+      if (!hit) return;
+      rig.add(hit.point.sub(point));
+      var into = self.vel.dot(hit.normal);
+      if (into < 0) self.vel.addScaledVector(hit.normal, -into);
+    });
+    if (rig.y < -3) { rig.set(0,0,0); this.vel.set(0,0,0); } // fell off the map
+
+    var right = V(1,0,0).applyQuaternion(this.head.object3D.quaternion).setY(0).normalize();
+    this.cat.object3D.position.set(head.x, 0, head.z);
+    this.cat.object3D.rotation.y = Math.atan2(-right.z, right.x);
+    this.body.object3D.position.y = height / 2;
+    this.body.object3D.scale.y = height;
+    this.hands.forEach(function (h) {
+      var shoulder = V(head.x, height - 0.05, head.z).addScaledVector(right, 0.11 * h.side);
+      var line = h.el.object3D.position.clone().sub(shoulder);
+      var arm = h.arm.object3D;
+      arm.position.copy(shoulder).addScaledVector(line, 0.5);
+      arm.scale.y = Math.max(line.length(), 0.01);
+      arm.quaternion.setFromUnitVectors(V(0,1,0), line.normalize());
+    });
+  }
+});
+
+window.addEventListener('load', function () {
+  function part(tag, color, pos, extra) {
+    return '<'+tag+' color="'+color+'" position="'+pos+'" '+extra+'></'+tag+'>';
+  }
+  var fur = '#f28c28', pink = '#ff8fb3';
+  var paw = part('a-sphere', fur, '0 0 0', 'radius="0.055" scale="0.9 0.55 1.2"') +
+    part('a-sphere', pink, '0 -0.028 0.012', 'radius="0.022" scale="1.1 0.4 1"');
+  [-0.032, 0, 0.032].forEach(function (x) {
+    paw += part('a-sphere', fur, x+' -0.004 -0.056', 'radius="0.019"') +
+      part('a-sphere', pink, x+' -0.021 -0.058', 'radius="0.01"') +
+      part('a-cone', '#fff', x+' -0.006 -0.086', 'radius-bottom="0.006" radius-top="0" height="0.028" rotation="-90 0 0"');
+  });
+  document.querySelector('#left').innerHTML = paw;
+  document.querySelector('#right').innerHTML = paw;
+});
+</script>
+</head>
+<body>
+<a-scene>
+  <a-sky color="#1a0b3b"></a-sky>
+  <a-entity id="rig" gtag>
+    <a-entity id="head" camera look-controls position="0 1.6 0"></a-entity>
+    <a-entity id="cat">
+      <a-entity id="body">
+        <a-box width="0.18" height="1" depth="0.11" color="#f28c28"></a-box>
+        <a-box width="0.11" height="0.8" depth="0.01" position="0 0 -0.06" color="#ffe8c2"></a-box>
+      </a-entity>
+      <a-cylinder radius="0.03" height="0.4" color="#f28c28" position="0 0.22 0.2" rotation="55 0 0"></a-cylinder>
+    </a-entity>
+    <a-cylinder id="armL" radius="0.028" height="1" color="#f28c28"></a-cylinder>
+    <a-cylinder id="armR" radius="0.028" height="1" color="#f28c28"></a-cylinder>
+    <a-entity id="left" oculus-touch-controls="hand: left; model: false"></a-entity>
+    <a-entity id="right" oculus-touch-controls="hand: right; model: false"></a-entity>
+  </a-entity>
+</a-scene>
+</body>
+</html>
