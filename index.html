@@ -451,5 +451,58 @@ AFRAME.registerComponent('game', {
     <a-entity id="right" oculus-touch-controls="hand: right; model: false"></a-entity>
   </a-entity>
 </a-scene>
+<script>
+(function textures() {
+  var scene = document.querySelector('a-scene');
+  if (!scene.components.game || !scene.components.game.built) return setTimeout(textures, 500);
+  var loader = new THREE.TextureLoader();
+
+  function drawn(kind) {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    var g = cv.getContext('2d');
+    g.fillStyle = {brick: '#b8a8a0', wood: '#8a5a36', asphalt: '#34343c'}[kind];
+    g.fillRect(0, 0, 256, 256);
+    var x, y;
+    if (kind === 'brick') for (y = 0; y < 8; y++) for (x = -1; x < 4; x++) {
+      g.fillStyle = 'hsl(12,40%,' + (32 + Math.random() * 16) + '%)';
+      g.fillRect(x * 64 + (y % 2) * 32 + 3, y * 32 + 3, 58, 26);
+    }
+    if (kind === 'wood') for (x = 0; x < 8; x++) {
+      g.fillStyle = 'hsl(26,45%,' + (28 + Math.random() * 14) + '%)';
+      g.fillRect(x * 32 + 1, 0, 30, 256);
+    }
+    for (var i = 0; i < 2500; i++) {
+      g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.2)';
+      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    return new THREE.CanvasTexture(cv);
+  }
+
+  scene.object3D.children.forEach(function (o) {
+    var p = o.geometry && o.geometry.parameters;
+    if (!p || !p.width) return;
+    var kind, rx, ry;
+    if (p.width === 40) { kind = 'asphalt'; rx = 16; ry = 20; }
+    else if (p.height === 0.02 && (p.width === 5.8 || p.width === 5.6)) { kind = 'wood'; rx = ry = 3; }
+    else if ((p.height === 3.5 || p.height === 1.5) && Math.min(p.width, p.depth) === 0.2) {
+      kind = 'brick'; rx = Math.max(p.width, p.depth) / 1.5; ry = p.height / 1.5;
+    } else return;
+
+    function use(t) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.colorSpace = THREE.SRGBColorSpace;
+      o.material.map = t;
+      o.material.color.set('#ffffff');
+      o.material.needsUpdate = true;
+    }
+    use(drawn(kind));
+    loader.load(kind + '.jpg.jpg', use, undefined, function () {
+      loader.load(kind + '.jpg', use);
+    });
+  });
+})();
+</script>
 </body>
 </html>
