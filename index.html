@@ -711,5 +711,27 @@ AFRAME.registerComponent('upgrade', {
   }, 500);
 })();
 </script>
+<script>
+(function photos() {
+  var world = document.querySelector('a-scene').object3D;
+  var found = world.children.filter(function (o) {
+    return o.material && o.material.map && o.material.map.isCanvasTexture;
+  });
+  if (!found.length) return setTimeout(photos, 500);
+  var loader = new THREE.TextureLoader();
+  found.forEach(function (o) {
+    var old = o.material.map.repeat;
+    var file = old.x === 16 ? 'asphalt.jpg' :
+      (old.x === 3 && old.y === 3 ? 'wood.jpg' : 'brick.jpg');
+    loader.load(file, function (t) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.copy(old);
+      t.colorSpace = THREE.SRGBColorSpace;
+      o.material.map = t;
+      o.material.needsUpdate = true;
+    });
+  });
+})();
+</script>
 </body>
 </html>
