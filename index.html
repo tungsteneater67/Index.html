@@ -220,5 +220,36 @@ AFRAME.registerComponent('gtag', {
     </a-entity>
   </a-entity>
 </a-scene>
+<script>
+window.addEventListener('load', function () {
+  function part(tag, color, pos, extra) {
+    return '<' + tag + ' color="' + color + '" position="' + pos +
+      '" ' + extra + '></' + tag + '>';
+  }
+  var fur = '#f28c28', pink = '#ff8fb3';
+  var paw = part('a-sphere', fur, '0 0 0', 'radius="0.055" scale="0.9 0.55 1.2"') +
+    part('a-sphere', pink, '0 -0.028 0.012', 'radius="0.022" scale="1.1 0.4 1"');
+  [-0.032, 0, 0.032].forEach(function (x) {
+    paw += part('a-sphere', fur, x + ' -0.004 -0.056', 'radius="0.019"') +
+      part('a-sphere', pink, x + ' -0.021 -0.058', 'radius="0.01"') +
+      part('a-cone', '#ffffff', x + ' -0.006 -0.086',
+        'radius-bottom="0.006" radius-top="0" height="0.028" rotation="-90 0 0"');
+  });
+  document.querySelector('#left').innerHTML = paw;
+  document.querySelector('#right').innerHTML = paw;
+
+  // thinner torso
+  var body = document.querySelector('#body').object3D;
+  body.scale.x = body.scale.z = 0.6;
+  document.querySelector('#tail').object3D.position.z = 0.08;
+
+  // let the slimmer paws reach surfaces
+  var game = document.querySelector('#rig').components.gtag;
+  var touch = game.touch;
+  game.touch = function (p, R) {
+    return touch.call(game, p, R === 0.08 ? 0.05 : R);
+  };
+});
+</script>
 </body>
 </html>
