@@ -262,5 +262,106 @@ window.addEventListener('load', function () {
     <a-entity id="right" oculus-touch-controls="hand: right; model: false"></a-entity>
   </a-entity>
 </a-scene>
+<script>
+(function furnish() {
+  var game = document.querySelector('#rig').components.gtag;
+  if (!game || !game.boxes) return setTimeout(furnish, 200);
+  var world = document.querySelector('a-scene').object3D;
+  function inRoom(p) {
+    return p.x > -8.8 && p.x < -4 && p.z > -7.8 && p.z < -2.2 && p.y > 0.1 && p.y < 1.3;
+  }
+  // remove old furniture
+  world.children.slice().forEach(function (o) {
+    if (o.isMesh && inRoom(o.position)) world.remove(o);
+  });
+  for (var i = game.boxes.length - 1; i >= 0; i--) {
+    if (inRoom(game.boxes[i].getCenter(new THREE.Vector3()))) game.boxes.splice(i, 1);
+  }
+
+  function add(geo, c, x, y, z) {
+    var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: c}));
+    m.position.set(x, y, z);
+    world.add(m);
+    return m;
+  }
+  function hard(x, y, z, w, h, d, c) {
+    return add(new THREE.BoxGeometry(w, h, d), c, x, y, z);
+  }
+  // box with rounded edges
+  function soft(x, y, z, w, h, d, c) {
+    var r = Math.min(w, h, d) * 0.35;
+    var a = w / 2 - r, b = d / 2 - r, s = new THREE.Shape();
+    s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b);
+    var geo = new THREE.ExtrudeGeometry(s, {depth: h - 2 * r,
+      bevelThickness: r, bevelSize: r, bevelSegments: 4});
+    geo.center();
+    geo.rotateX(Math.PI / 2);
+    return add(geo, c, x, y, z);
+  }
+  function solid(x, y, z, w, h, d) {
+    game.boxes.push(new THREE.Box3().setFromCenterAndSize(
+      new THREE.Vector3(x, y, z), new THREE.Vector3(w, h, d)));
+  }
+
+  // bed: frame, headboard, footboard, mattress, pillows, blanket
+  var wood = '#6b4128';
+  hard(-8, 0.2, -6.7, 1.5, 0.18, 2.05, wood);
+  hard(-8, 0.55, -7.72, 1.5, 0.9, 0.1, wood);
+  hard(-8, 0.3, -5.68, 1.5, 0.42, 0.08, wood);
+  [-8.68, -7.32].forEach(function (x) {
+    [-7.65, -5.75].forEach(function (z) { hard(x, 0.08, z, 0.1, 0.16, 0.1, wood); });
+  });
+  soft(-8, 0.4, -6.7, 1.4, 0.24, 1.95, '#f4f0e8');
+  soft(-8.33, 0.58, -7.35, 0.55, 0.16, 0.42, '#ffffff');
+  soft(-7.67, 0.58, -7.35, 0.55, 0.16, 0.42, '#ffffff');
+  soft(-8, 0.53, -6.35, 1.46, 0.12, 1.3, '#4b5d9e');
+  soft(-8, 0.59, -6.95, 1.46, 0.07, 0.22, '#9fb0e8');
+  solid(-8, 0.3, -6.7, 1.5, 0.6, 2.05);
+
+  // couch: frame, seat and back cushions, arms, throw pillows
+  var frame = '#5c2740', fabric = '#a44c70';
+  hard(-8.3, 0.22, -3.5, 0.8, 0.2, 2, frame);
+  hard(-8.66, 0.6, -3.5, 0.12, 0.7, 2, frame);
+  [-4.42, -2.58].forEach(function (z) {
+    soft(-8.3, 0.47, z, 0.8, 0.36, 0.18, frame);
+    hard(-7.98, 0.06, z, 0.08, 0.12, 0.08, wood);
+    hard(-8.62, 0.06, z, 0.08, 0.12, 0.08, wood);
+  });
+  [-4.04, -3.5, -2.96].forEach(function (z) {
+    soft(-8.23, 0.41, z, 0.66, 0.18, 0.53, fabric);
+    soft(-8.5, 0.7, z, 0.2, 0.42, 0.53, fabric);
+  });
+  soft(-8.32, 0.63, -4.17, 0.14, 0.3, 0.3, '#fcee09').rotation.x = 0.25;
+  soft(-8.32, 0.63, -2.83, 0.14, 0.3, 0.3, '#00e5ff').rotation.x = -0.25;
+  solid(-8.3, 0.25, -3.5, 0.8, 0.5, 2);
+  solid(-8.6, 0.65, -3.5, 0.25, 0.6, 2);
+
+  // table: top and four legs
+  hard(-6.8, 0.5, -3.5, 0.7, 0.07, 1.1, '#8a623f');
+  solid(-6.8, 0.5, -3.5, 0.7, 0.07, 1.1);
+  [-7.08, -6.52].forEach(function (x) {
+    [-3.98, -3.02].forEach(function (z) {
+      hard(x, 0.23, z, 0.07, 0.47, 0.07, wood);
+      solid(x, 0.23, z, 0.07, 0.47, 0.07);
+    });
+  });
+
+  // plant: pot, stems and leaves
+  add(new THREE.CylinderGeometry(0.2, 0.14, 0.34, 16), '#b5623a', -8.3, 0.17, -5.3);
+  for (var n = 0; n < 18; n++) {
+    var a = n * 2.4, up = 0.5 + (n % 6) * 0.09, out = 0.2 - (n % 6) * 0.018;
+    var x = -8.3 + Math.cos(a) * out, z = -5.3 - Math.sin(a) * out;
+    var leaf = add(new THREE.SphereGeometry(0.14, 12, 8),
+      n % 2 ? '#2f9e52' : '#5cc46a', x, up, z);
+    leaf.scale.set(1, 0.12, 0.5);
+    leaf.rotation.set(0, a, 0.45, 'YZX');
+    var stem = add(new THREE.CylinderGeometry(0.008, 0.008, 1, 5), '#2c6e3b',
+      (x - 8.3) / 2, (up + 0.3) / 2, (z - 5.3) / 2);
+    var line = new THREE.Vector3(x + 8.3, up - 0.3, z + 5.3);
+    stem.scale.y = line.length();
+    stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), line.normalize());
+  }
+})();
+</script>
 </body>
 </html>
