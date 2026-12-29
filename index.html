@@ -122,7 +122,15 @@ AFRAME.registerComponent('gtag', {
 });
 </script>
 </head>
-<body>
+<script>
+var EYE_HEIGHT = 1.2; // bigger = taller
+document.querySelector('#right').addEventListener('abuttondown', function () {
+  var xr = document.querySelector('a-scene').renderer.xr;
+  var y = document.querySelector('#head').object3D.position.y;
+  var shift = new XRRigidTransform({x: 0, y: y - EYE_HEIGHT, z: 0});
+  xr.setReferenceSpace(xr.getReferenceSpace().getOffsetReferenceSpace(shift));
+});
+</script><body>
 <a-scene>
   <a-sky color="#0b0420"></a-sky>
   <a-entity id="rig" gtag>
