@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Neon City</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script>
+var EYE_HEIGHT = 0.5; // bigger = taller
+
+AFRAME.registerComponent('game', {
+  play: function () {
+    if (this.built) return;
+    var self = this, scene = this.el, world = scene.object3D;
+    var rigObj = document.querySelector('#rig').object3D;
+    var boxes = this.boxes = [];
+    var V = this.V = function (x,y,z) { return new THREE.Vector3(x,y,z); };
+    var UP = V(0,1,0), loader = new THREE.TextureLoader();
+
+    function mat(c) { return new THREE.MeshLambertMaterial({color:c}); }
+    function add(geo, c, x,y,z, parent) {
+      var m = new THREE.Mesh(geo, typeof c === 'string' ? mat(c) : c);
+      m.position.set(x,y,z);
+      (parent || world).add(m);
+      return m;
+    }
+    function box(x,y,z,w,h,d,c,p) { return add(new THREE.BoxGeometry(w,h,d), c, x,y,z,p); }
+    function cyl(x,y,z,r,h,c,p) { return add(new THREE.CylinderGeometry(r,r,h,16), c, x,y,z,p); }
+    function ball(x,y,z,r,c,p) { return add(new THREE.SphereGeometry(r,16,12), c, x,y,z,p); }
+    function glow(x,y,z,w,h,d,c) { return box(x,y,z,w,h,d, new THREE.MeshBasicMaterial({color:c})); }
+    function aabb(x,y,z,w,h,d) { return new THREE.Box3().setFromCenterAndSize(V(x,y,z), V(w,h,d)); }
+    function hit(x,y,z,w,h,d) { boxes.push(aabb(x,y,z,w,h,d)); }
+    function solid(x,y,z,w,h,d,c) { hit(x,y,z,w,h,d); return box(x,y,z,w,h,d,c); }
+    function soft(x,y,z,w,h,d,c) { // rounded cushion
+      var r = Math.min(w,h,d)*0.35, a = w/2-r, b = d/2-r, s = new THREE.Shape();
+      s.moveTo(-a,-b); s.lineTo(a,-b); s.lineTo(a,b); s.lineTo(-a,b);
+      var geo = new THREE.ExtrudeGeometry(s, {depth:h-2*r, bevelThickness:r, bevelSize:r, bevelSegments:4});
+      geo.center(); geo.rotateX(Math.PI/2);
+      return add(geo, c, x,y,z);
+    }
+    function sign(text, x,y,z, turn, color, width) {
+      var t = document.createElement('a-text');
+      t.setAttribute('value', text);
+      t.setAttribute('align', 'center');
+      t.setAttribute('color', color);
+      t.setAttribute('width', width || 10);
+      t.setAttribute('position', x+' '+y+' '+z);
+      t.setAttribute('rotation', '0 '+turn+' 0');
+      scene.appendChild(t);
+    }
+    // uses your photo if uploaded, otherwise a plain color
+    function photo(file, color, rx, ry) {
+      var m = mat(color);
+      loader.load(file+'.jbg', function (t) {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(rx, ry);
+        t.colorSpace = THREE.SRGBColorSpace;
+        m.map = t; m.color.set('#ffffff'); m.needsUpdate = true;
+      });
+      return m;
+    }
+
+    world.fog = new THREE.Fog('#1a0b3b', 10, 55);
+
+    // street
+    hit(0,-0.5,-8, 40,1,50);
+    box(0,-0.5,-8, 40,1,50, photo('asphalt.jpg', '#24232e', 16, 20));
+    for (var z = 12; z > -30; z -= 3) glow(0,0.01,z, 0.15,0.01,1.4, '#fcee09');
+    [-2.9,2.9].forEach(function (x) {
+      box(x,0.015,-9, 0.4,0.02,36, '#6c6c78');
+      [-1,-9,-17].forEach(function (z) {
+        solid(x*0.93,1.4,z, 0.12,2.8,0.12, '#55556a');
+        glow(x*0.93,2.85,z, 0.35,0.15,0.35, '#fff1b8');
+      });
+    });
+    [[1.8,-9,'#b3263c'], [-1.8,-18,'#1f6fb3']].forEach(function (c) {
+      var x = c[0], z = c[1];
+      solid(x,0.33,z, 0.9,0.32,1.9, c[2]);
+      solid(x,0.62,z+0.1, 0.8,0.28,0.9, '#15202e');
+      [-0.45,0.45].forEach(function (a) {
+        [-0.6,0.6].forEach(function (b) {
+          cyl(x+a,0.19,z+b, 0.19,0.14, '#111111').rotation.z = Math.PI/2;
+        });
+        glow(x+a*0.6,0.38,z-0.96, 0.18,0.08,0.02, '#fff6c0');
+      });
+    });
+
+    // buildings and doors
+    this.doors = [];
+    function building(cx, cz, dir, wall, neon, name, tower) {
+      var front = cx + dir*2.9;
+      [[cx-dir*2.9,1.75,cz, 0.2,3.5,6], [cx,1.75,cz-2.9, 6,3.5,0.2], [cx,1.75,cz+2.9, 6,3.5,0.2],
+       [front,1.75,cz-1.9, 0.2,3.5,2.2], [front,1.75,cz+1.9, 0.2,3.5,2.2], [front,2.75,cz, 0.2,1.5,1.6]
+      ].forEach(function (w) {
+        hit.apply(null, w);
+        box(w[0],w[1],w[2],w[3],w[4],w[5], photo('brick.jpg', wall, Math.max(w[3],w[5])/1.5, w[4]/1.5));
+      });
+      solid(cx,3.6,cz, 6,0.2,6, wall);
+      box(cx,0.01,cz, 5.8,0.02,5.8, photo('wood.jpg', '#6e4a34', 3, 3));
+      glow(front+dir*0.12,2.05,cz, 0.06,0.1,1.8, neon);
+      [-0.85,0.85].forEach(function (o) { glow(front+dir*0.12,1,cz+o, 0.06,2,0.1, neon); });
+      sign(name, front+dir*0.15, 2.75, cz, dir*90, neon);
+      glow(cx,3.45,cz, 1.6,0.08,0.3, '#fff1d0');
+      var light = new THREE.PointLight(neon, 6, 7);
+      light.position.set(cx,2.8,cz);
+      world.add(light);
+      if (tower) {
+        box(cx,3.7+tower/2,cz, 5.6,tower,5.6, '#1b1830');
+        for (var y = 4.5; y < 3.5+tower; y += 1.4) {
+          [-1.6,0,1.6].forEach(function (o) {
+            glow(cx+dir*2.82,y,cz+o, 0.04,0.7,0.9, o ? '#ffd98a' : '#2d4a7a');
+          });
+        }
+      }
+      var hinge = new THREE.Group();
+      hinge.position.set(front-dir*0.2, 0, cz-0.8);
+      world.add(hinge);
+      box(0,1,0.8, 0.09,1.98,1.58, '#5b3a26', hinge);
+      [0.55,1.45].forEach(function (y) { box(0,y,0.8, 0.11,0.7,1.2, '#6f4930', hinge); });
+      var knobs = [-0.11,0.11].map(function (x) { return ball(x,0.45,1.4, 0.06, '#ffd54a', hinge); });
+      var door = {hinge:hinge, knobs:knobs, dir:dir, angle:0, hand:null,
+        box: aabb(front-dir*0.2,1,cz, 0.1,2,1.6)};
+      boxes.push(door.box);
+      self.doors.push(door);
+    }
+    building(-6,-5, 1, '#6b4a5e', '#ff2bd6', 'APARTMENT', 0);
+    building(6,-5, -1, '#7a3b32', '#fcee09', 'NOODLE BAR', 7);
+    building(-6,-13, 1, '#8fa3ad', '#00e5ff', 'CYBER CLINIC', 9);
+    building(6,-13, -1, '#33245c', '#9d4bff', 'ARCADE', 8);
+
+    // apartment ground floor
+    var wood = '#6b4128', dark = '#2b2b36', metal = '#9aa3ad', white = '#f4f0e8';
+    box(-8,0.2,-6.7, 1.5,0.18,2.05, wood);          // bed
+    box(-8,0.55,-7.72, 1.5,0.9,0.1, wood);
+    box(-8,0.3,-5.68, 1.5,0.42,0.08, wood);
+    soft(-8,0.4,-6.7, 1.4,0.24,1.95, white);
+    soft(-8.33,0.58,-7.35, 0.55,0.16,0.42, '#ffffff');
+    soft(-7.67,0.58,-7.35, 0.55,0.16,0.42, '#ffffff');
+    soft(-8,0.53,-6.35, 1.46,0.12,1.3, '#4b5d9e');
+    soft(-8,0.59,-6.95, 1.46,0.07,0.22, '#9fb0e8');
+    hit(-8,0.3,-6.7, 1.5,0.6,2.05);
+    box(-8.3,0.22,-3.5, 0.8,0.2,2, '#5c2740');      // couch
+    box(-8.66,0.6,-3.5, 0.12,0.7,2, '#5c2740');
+    [-4.42,-2.58].forEach(function (z) { soft(-8.3,0.47,z, 0.8,0.36,0.18, '#5c2740'); });
+    [-4.04,-3.5,-2.96].forEach(function (z) {
+      soft(-8.23,0.41,z, 0.66,0.18,0.53, '#a44c70');
+      soft(-8.5,0.7,z, 0.2,0.42,0.53, '#a44c70');
+    });
+    soft(-8.32,0.63,-4.17, 0.14,0.3,0.3, '#fcee09');
+    soft(-8.32,0.63,-2.83, 0.14,0.3,0.3, '#00e5ff');
+    hit(-8.3,0.25,-3.5, 0.8,0.5,2);
+    hit(-8.6,0.65,-3.5, 0.25,0.6,2);
+    solid(-6.8,0.5,-3.5, 0.7,0.07,1.1, '#8a623f');  // table
+    [-7.08,-6.52].forEach(function (x) {
+      [-3.98,-3.02].forEach(function (z) { solid(x,0.23,z, 0.07,0.47,0.07, wood); });
+    });
+    cyl(-8.3,0.17,-5.3, 0.17,0.34, '#b5623a');      // plant
+    for (var n = 0; n < 18; n++) {
+      var a = n*2.4, up = 0.5+(n%6)*0.09, out = 0.2-(n%6)*0.018;
+      var tip = V(-8.3+Math.cos(a)*out, up, -5.3-Math.sin(a)*out);
+      var leaf = ball(tip.x,tip.y,tip.z, 0.14, n%2 ? '#2f9e52' : '#5cc46a');
+      leaf.scale.set(1,0.12,0.5);
+      leaf.rotation.set(0,a,0.45,'YZX');
+      var line = tip.clone().sub(V(-8.3,0.3,-5.3));
+      var stem = cyl((tip.x-8.3)/2,(up+0.3)/2,(tip.z-5.3)/2, 0.008,1, '#2c6e3b');
+      stem.scale.y = line.length();
+      stem.quaternion.setFromUnitVectors(UP, line.normalize());
+    }
+    glow(-3.25,1.8,-3.2, 0.04,0.8,1.2, '#3ad6ff');  // tv
+
+    // noodle bar
+    box(7.2,0.43,-5, 0.6,0.86,4, wood);
+    box(7.15,0.9,-5, 0.8,0.08,4.15, '#b9854f');
+    hit(7.2,0.47,-5, 0.75,0.94,4.1);
+    [-6.4,-5,-3.6].forEach(function (z) {
+      soft(6.3,0.5,z, 0.42,0.12,0.42, '#c23b3b');
+      cyl(6.3,0.23,z, 0.04,0.46, metal);
+      hit(6.3,0.28,z, 0.4,0.56,0.4);
+      cyl(7.05,0.99,z, 0.14,0.1, white);
+      cyl(7.05,1.045,z, 0.12,0.01, '#e8b04a');
+      box(7.05,1.06,z, 0.34,0.012,0.012, wood);
+      cyl(6.9,2.9,z, 0.008,0.9, dark);
+      ball(6.9,2.3,z, 0.18, new THREE.MeshBasicMaterial({color:'#ff5a3c'}));
+    });
+    [1.15,1.75].forEach(function (y) {
+      box(8.65,y,-5, 0.28,0.06,4, wood);
+      for (var i = 0; i < 10; i++) {
+        var c = ['#3f9b55','#d98a2b','#7a3b8f'][i%3];
+        cyl(8.65,y+0.18,-6.6+i*0.35, 0.07,0.3, c);
+        cyl(8.65,y+0.38,-6.6+i*0.35, 0.025,0.1, c);
+      }
+    });
+
+    // cyber clinic
+    cyl(-6.9,0.22,-13, 0.1,0.44, metal);
+    box(-6.9,0.45,-13, 1,0.08,0.7, metal);
+    soft(-6.9,0.55,-13, 0.95,0.14,0.66, '#3fb8c4');
+    soft(-7.55,0.8,-13, 0.7,0.14,0.66, '#3fb8c4').rotation.z = -0.7;
+    soft(-7.8,1.07,-13, 0.24,0.14,0.42, white).rotation.z = -0.7;
+    soft(-6.2,0.48,-13, 0.55,0.12,0.6, '#3fb8c4').rotation.z = -0.2;
+    [-13.42,-12.58].forEach(function (z) { soft(-6.9,0.72,z, 0.7,0.08,0.12, white); });
+    hit(-6.9,0.4,-13, 1.7,0.6,0.85);
+    cyl(-6.8,1.3,-12.2, 0.03,2.6, metal);
+    box(-6.8,2.55,-12.55, 0.05,0.05,0.7, metal);
+    cyl(-6.8,2.5,-12.9, 0.22,0.09, white);
+    glow(-6.8,2.44,-12.9, 0.24,0.02,0.24, '#c8fbff');
+    [-14.8,-11.2].forEach(function (z) {
+      solid(-8.4,0.55,z, 0.7,1.1,1.6, white);
+      box(-8.38,1.13,z, 0.78,0.06,1.68, metal);
+      [0.25,0.6,0.95].forEach(function (y) { box(-8.04,y,z, 0.02,0.3,1.45, '#c5ced6'); });
+      box(-8.75,1.75,z, 0.08,0.68,0.98, dark);
+      glow(-8.69,1.75,z, 0.03,0.56,0.86, '#16806a');
+      for (var j = 0; j < 4; j++) glow(-8.66,1.95-j*0.13,z, 0.01,0.03,0.3+(j%2)*0.25, '#39ffb0');
+    });
+
+    // arcade
+    [-15,-13.8,-12.6,-11.4].forEach(function (z, i) {
+      var c = ['#ff2bd6','#00e5ff','#fcee09','#39ff6a'][i];
+      solid(8.45,0.85,z, 0.55,1.7,0.8, '#221a3d');
+      [-0.42,0.42].forEach(function (o) { box(8.3,0.9,z+o, 0.85,1.8,0.05, c); });
+      box(8.05,0.78,z, 0.45,0.08,0.8, dark).rotation.z = 0.2;
+      ball(8,0.96,z+0.2, 0.04, '#e0313f');
+      [-0.05,-0.17,-0.29].forEach(function (o) { cyl(7.98,0.83,z+o, 0.035,0.03, c); });
+      glow(8.14,1.3,z, 0.04,0.55,0.66, c);
+      glow(8.15,1.73,z, 0.1,0.18,0.76, c);
+      hit(8.3,0.9,z, 0.9,1.8,0.9);
+    });
+    box(6.4,0.68,-13, 1,0.18,1.8, '#1f6f8b');
+    glow(6.4,0.78,-13, 0.86,0.02,1.66, '#bff8ff');
+    [5.98,6.82].forEach(function (x) {
+      [-13.8,-12.2].forEach(function (z) { box(x,0.3,z, 0.09,0.6,0.09, metal); });
+    });
+    cyl(6.4,0.81,-13, 0.07,0.035, '#e0313f');
+    hit(6.4,0.45,-13, 1,0.8,1.8);
+
+    // apartment upper floors
+    [3.7,7.3].forEach(function (y, i) {
+      var wall = ['#31566b','#4d6b45'][i];
+      solid(-8.9,y+1.7,-5, 0.2,3.4,6, wall);
+      solid(-3.1,y+1.7,-5, 0.2,3.4,6, wall);
+      solid(-6,y+1.7,-7.9, 6,3.4,0.2, wall);
+      solid(-6,y+1.7,-2.1, 6,3.4,0.2, wall);
+      solid(-6,y+3.5,-5, 6,0.2,6, '#26223a');
+      box(-6,y+0.02,-5, 5.6,0.02,5.6, photo('wood.jpg', '#6e4a34', 3, 3));
+      box(-6.5,y+0.04,-4, 2.4,0.02,1.8, ['#c9486b','#d98a2b'][i]);
+      soft(-8.3,y+0.25,-4, 0.8,0.45,1.8, ['#a44c70','#3f7fb3'][i]);
+      hit(-8.3,y+0.25,-4, 0.8,0.45,1.8);
+      for (var j = 0; j < 12; j++) glow(-6.75+(j%6)*0.3, y+1.35+Math.floor(j/6)*0.4, -2.21, 0.12,0.2,0.02, j%3 ? '#ffd98a' : '#ff2bd6');
+      glow(-6,y+3.35,-5, 1.4,0.05,0.4, '#fff1d0');
+    });
+
+    // elevator
+    this.buttons = [];
+    [0,3.7,7.3].forEach(function (y) {
+      box(-4,y+0.03,-7, 1.3,0.02,1.3, '#8a93a0');
+      box(-4,y+1,-7.72, 1.3,2,0.05, '#5d6875');
+      [0,3.7,7.3].forEach(function (to, f) {
+        var at = V(-4, y+0.22+f*0.18, -7.65);
+        glow(at.x,at.y,at.z, 0.12,0.12,0.06, ['#00e5ff','#fcee09','#ff2bd6'][f]);
+        sign(String(f+1), -3.85, at.y, -7.62, 0, '#ffffff', 3);
+        self.buttons.push({at:at, to:to});
+      });
+    });
+
+    // skyline and rain
+    for (var i = 0; i < 24; i++) {
+      var ang = i/24*Math.PI*2, h = 10+(i*7)%15;
+      var sx = Math.cos(ang)*30, sz = -8+Math.sin(ang)*34;
+      box(sx,h/2,sz, 4,h,4, '#161230');
+      for (var sy = 3; sy < h; sy += 4) glow(sx,sy,sz, 4.05,0.2,4.05, ['#ff2bd6','#00e5ff','#9d4bff'][i%3]);
+    }
+    var pts = [];
+    for (var r = 0; r < 700; r++) pts.push(Math.random()*30-15, Math.random()*12, Math.random()*40-28);
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.rain = new THREE.Points(rg, new THREE.PointsMaterial({color:'#9fc8ff', size:0.035}));
+    world.add(this.rain);
+
+    // cat avatar
+    var fur = '#f28c28', pink = '#ff8fb3';
+    var cat = this.cat = new THREE.Group(), body = this.body = new THREE.Group();
+    rigObj.add(cat); cat.add(body);
+    ball(0,0,0, 0.5, fur, body).scale.set(0.24,1,0.2);
+    var tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.012,0.05,4), mat('#ffa443'), 260);
+    var d = new THREE.Object3D();
+    for (var k = 0; k < 260; k++) {
+      var ny = 1-2*(k+0.5)/260, nr = Math.sqrt(1-ny*ny), na = k*2.4;
+      var nx = Math.cos(na)*nr, nz = Math.sin(na)*nr;
+      d.position.set(nx*0.125, ny*0.5, nz*0.105);
+      d.quaternion.setFromUnitVectors(UP, V(nx, ny*0.3-0.4, nz).normalize());
+      d.updateMatrix();
+      tufts.setMatrixAt(k, d.matrix);
+    }
+    body.add(tufts);
+    cyl(0,0.22,0.2, 0.03,0.4, fur, cat).rotation.x = 0.95;
+
+    this.hands = ['#left','#right'].map(function (id, i) {
+      var el = document.querySelector(id), paw = el.object3D;
+      ball(0,0,0, 0.055, fur, paw).scale.set(0.9,0.55,1.2);
+      ball(0,-0.028,0.012, 0.022, pink, paw).scale.set(1.1,0.4,1);
+      [-0.032,0,0.032].forEach(function (x) {
+        ball(x,-0.004,-0.056, 0.019, fur, paw);
+        ball(x,-0.021,-0.058, 0.01, pink, paw);
+        add(new THREE.ConeGeometry(0.006,0.028,8), '#ffffff', x,-0.006,-0.086, paw).rotation.x = -Math.PI/2;
+      });
+      var h = {el:el, side: i ? 1 : -1, arm: cyl(0,0,0, 0.028,1, fur, rigObj), anchor:null};
+
+      // hold grip on a knob to grab a door
+      el.addEventListener('gripdown', function () {
+        var p = paw.position.clone().add(rigObj.position);
+        self.doors.forEach(function (door) {
+          door.hinge.updateMatrixWorld(true);
+          if (door.knobs.some(function (k) { return k.getWorldPosition(V(0,0,0)).distanceTo(p) < 0.2; })) {
+            door.hand = h; h.anchor = null;
+            var at = boxes.indexOf(door.box);
+            if (at >= 0) boxes.splice(at, 1);
+          }
+        });
+      });
+      el.addEventListener('gripup', function () {
+        self.doors.forEach(function (door) {
+          if (door.hand !== h) return;
+          door.hand = null;
+          if (door.angle < 0.15) { door.angle = door.hinge.rotation.y = 0; boxes.push(door.box); }
+        });
+      });
+      return h;
+    });
+
+    // A button: set your height
+    this.head = document.querySelector('#head').object3D;
+    this.hands[1].el.addEventListener('abuttondown', function () {
+      var xr = scene.renderer.xr;
+      var shift = new XRRigidTransform({x:0, y:self.head.position.y - EYE_HEIGHT, z:0});
+      var space = xr.getReferenceSpace().getOffsetReferenceSpace(shift);
+      xr.setReferenceSpace(space);
+      scene.systems['tracked-controls-webxr'].referenceSpace = space;
+    });
+
+    this.rig = rigObj.position;
+    this.vel = V(0,0,0);
+    this.ride = null;
+    this.built = true;
+  },
+
+  touch: function (p, R) {
+    var c = this.V(0,0,0);
+    for (var i = 0; i < this.boxes.length; i++) {
+      var box = this.boxes[i];
+      var d = box.clampPoint(p, c).distanceTo(p);
+      if (d >= R) continue;
+      var n = this.V(0,0,0);
+      if (d > 0) n.subVectors(p, c).divideScalar(d);
+      else {
+        var best = Infinity;
+        ['x','y','z'].forEach(function (a) {
+          [[box.min[a],-1],[box.max[a],1]].forEach(function (f) {
+            var gap = Math.abs(p[a]-f[0]);
+            if (gap < best) { best = gap; n.set(0,0,0)[a] = f[1]; c.copy(p)[a] = f[0]; }
+          });
+        });
+      }
+      return {point: c.addScaledVector(n, R), normal: n};
+    }
+    return null;
+  },
+
+  tick: function (time, ms) {
+    if (!this.built || !this.el.is('vr-mode')) return;
+    var self = this, V = this.V, rig = this.rig, vel = this.vel, head = this.head.position;
+    var dt = Math.min(ms/1000, 0.05), move = V(0,0,0), count = 0;
+    this.rain.position.y = -((time*0.006) % 4);
+
+    if (this.ride) { // elevator
+      var r = this.ride;
+      r.y += Math.max(-2*dt, Math.min(2*dt, r.to - r.y));
+      rig.set(r.x, r.y, r.z);
+      vel.set(0,0,0);
+      if (r.y === r.to) this.ride = null;
+    } else {
+      this.hands.forEach(function (h) {
+        var local = h.el.object3D.position;
+        var step = local.clone().sub(h.last || local);
+        h.last = local.clone();
+        var p = local.clone().add(rig);
+        self.buttons.forEach(function (b) {
+          if (!self.ride && p.distanceTo(b.at) < 0.11 && Math.abs(b.to - rig.y) > 0.5)
+            self.ride = {x:rig.x, y:rig.y, z:rig.z, to:b.to};
+        });
+        if (h.anchor && (step.dot(h.normal) > 0.001 || p.distanceTo(h.anchor) > 0.4)) h.anchor = null;
+        if (!h.anchor) {
+          var t = self.touch(p, 0.05);
+          if (t && step.dot(t.normal) <= 0.001) { h.anchor = t.point; h.normal = t.normal; }
+        }
+        if (h.anchor) { move.add(h.anchor.clone().sub(p)); count++; }
+      });
+      if (count) {
+        move.divideScalar(count);
+        rig.add(move);
+        vel.lerp(move.divideScalar(dt), 0.35).clampLength(0, 7);
+      } else {
+        vel.y -= 9.8*dt;
+        rig.addScaledVector(vel, dt);
+      }
+    }
+
+    // torso hitbox
+    var height = Math.max(head.y - 0.15, 0.3);
+    var low = Math.min(0.15, height/2), high = Math.max(height-0.15, low);
+    if (!this.ride) [low,(low+high)/2,high].forEach(function (up) {
+      var point = V(head.x+rig.x, rig.y+up, head.z+rig.z);
+      var t = self.touch(point, low);
+      if (!t) return;
+      rig.add(t.point.sub(point));
+      var into = vel.dot(t.normal);
+      if (into < 0) vel.addScaledVector(t.normal, -into);
+    });
+    if (rig.y < -3) { rig.set(0,0,0); vel.set(0,0,0); }
+
+    // doors
+    this.doors.forEach(function (door) {
+      if (!door.hand) return;
+      var p = door.hand.el.object3D.position.clone().add(rig);
+      var a = Math.atan2(-door.dir*(p.x - door.hinge.position.x), p.z - door.hinge.position.z);
+      door.angle = Math.max(0, Math.min(1.7, a));
+      door.hinge.rotation.y = -door.dir*door.angle;
+    });
+
+    // body and arms
+    var right = V(1,0,0).applyQuaternion(this.head.quaternion).setY(0).normalize();
+    this.cat.position.set(head.x, 0, head.z);
+    this.cat.rotation.y = Math.atan2(-right.z, right.x);
+    this.body.position.y = height/2;
+    this.body.scale.y = height;
+    this.hands.forEach(function (h) {
+      var shoulder = V(head.x, height-0.05, head.z).addScaledVector(right, 0.11*h.side);
+      var line = h.el.object3D.position.clone().sub(shoulder);
+      h.arm.position.copy(shoulder).addScaledVector(line, 0.5);
+      h.arm.scale.y = Math.max(line.length(), 0.01);
+      h.arm.quaternion.setFromUnitVectors(V(0,1,0), line.normalize());
+    });
+  }
+});
+</script>
+</head>
+<body>
+<a-scene game>
+  <a-sky color="#1a0b3b"></a-sky>
+  <a-entity id="rig">
+    <a-entity id="head" camera look-controls position="0 1.6 0"></a-entity>
+    <a-entity id="left" oculus-touch-controls="hand: left; model: false"></a-entity>
+    <a-entity id="right" oculus-touch-controls="hand: right; model: false"></a-entity>
+  </a-entity>
+</a-scene>
+</body>
+</html>
