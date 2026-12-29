@@ -504,5 +504,46 @@ AFRAME.registerComponent('game', {
   });
 })();
 </script>
+<script>
+(function myPhotos() {
+  var scene = document.querySelector('a-scene');
+  if (!scene.components.game || !scene.components.game.built) return setTimeout(myPhotos, 500);
+  var note = document.createElement('div');
+  note.style.cssText = 'position:fixed;top:10px;left:10px;z-index:9999;' +
+    'background:#000;color:#fff;padding:10px;font:20px sans-serif;white-space:pre';
+  note.textContent = 'Photo check:';
+  document.body.appendChild(note);
+
+  function load(file, match) {
+    new THREE.TextureLoader().load(file, function (photo) {
+      scene.object3D.children.forEach(function (o) {
+        var p = o.geometry && o.geometry.parameters;
+        var repeat = p && p.width && match(p);
+        if (!repeat) return;
+        var t = photo.clone();
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(repeat[0], repeat[1]);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        o.material = new THREE.MeshLambertMaterial({map: t});
+      });
+      note.textContent += '\n' + file + ' loaded';
+    }, undefined, function () {
+      note.textContent += '\n' + file + ' FAILED';
+    });
+  }
+
+  load('Asphalt.jpg.jpg', function (p) {
+    return p.width === 40 && [16, 20];
+  });
+  load('Wood.jpg.jpg', function (p) {
+    return p.height === 0.02 && (p.width === 5.8 || p.width === 5.6) && [3, 3];
+  });
+  load('Brick.jpg.jpg', function (p) {
+    return (p.height === 3.5 || p.height === 1.5) && Math.min(p.width, p.depth) === 0.2 &&
+      [Math.max(p.width, p.depth) / 1.5, p.height / 1.5];
+  });
+})();
+</script>
 </body>
 </html>
