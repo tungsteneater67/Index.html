@@ -251,5 +251,14 @@ window.addEventListener('load', function () {
   };
 });
 </script>
+<script>
+window.addEventListener('load', function () {
+  var body = document.querySelector('#body');
+  body.innerHTML =
+    '<a-box width="0.18" height="1" depth="0.11" color="#f28c28"></a-box>' +
+    '<a-box width="0.11" height="0.8" depth="0.01" position="0 0 -0.06" color="#ffe8c2"></a-box>';
+  body.object3D.scale.x = body.object3D.scale.z = 1;
+});
+</script>
 </body>
 </html>
