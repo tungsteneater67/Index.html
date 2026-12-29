@@ -492,5 +492,224 @@ window.addEventListener('load', function () {
   solid(6.4,0.45,-13, 1,0.8,1.8);
 })();
 </script>
+<script>
+AFRAME.registerComponent('upgrade', {
+  init: function () {
+    var game = this.game = document.querySelector('#rig').components.gtag;
+    var scene = this.el, world = this.world = scene.object3D;
+    var self = this;
+    var V = this.V = function (x,y,z) { return new THREE.Vector3(x,y,z); };
+
+    function mat(c) { return new THREE.MeshLambertMaterial({color: c}); }
+    function add(geo, m, x,y,z, parent) {
+      var o = new THREE.Mesh(geo, m);
+      o.position.set(x,y,z);
+      (parent || world).add(o);
+      return o;
+    }
+    function box(x,y,z,w,h,d,c,p) { return add(new THREE.BoxGeometry(w,h,d), mat(c), x,y,z,p); }
+    function aabb(x,y,z,w,h,d) { return new THREE.Box3().setFromCenterAndSize(V(x,y,z), V(w,h,d)); }
+    function solid(x,y,z,w,h,d,c) { box(x,y,z,w,h,d,c); game.boxes.push(aabb(x,y,z,w,h,d)); }
+
+    // textures drawn in code
+    function texture(kind, rx, ry) {
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      var g = cv.getContext('2d');
+      g.fillStyle = {brick:'#4a3a3a', wood:'#8a5a36', road:'#2a2a30'}[kind];
+      g.fillRect(0,0,256,256);
+      var i, x, y;
+      if (kind === 'brick') for (y = 0; y < 8; y++) for (x = -1; x < 4; x++) {
+        g.fillStyle = 'hsl(12,35%,' + (30 + Math.random()*15) + '%)';
+        g.fillRect(x*64 + (y%2)*32 + 3, y*32 + 3, 58, 26);
+      }
+      if (kind === 'wood') for (x = 0; x < 8; x++) {
+        g.fillStyle = 'hsl(26,45%,' + (27 + Math.random()*12) + '%)';
+        g.fillRect(x*32 + 1, 0, 30, 256);
+      }
+      for (i = 0; i < 2500; i++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.18)';
+        g.fillRect(Math.random()*256, Math.random()*256, 2, 2);
+      }
+      var t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      return new THREE.MeshLambertMaterial({map: t});
+    }
+    world.children.slice().forEach(function (o) {
+      if (!o.isMesh) return;
+      var p = o.geometry.parameters, pos = o.position;
+      // open up the apartment's upper floors
+      if (pos.y > 3.7 && pos.x > -9 && pos.x < -3 && pos.z > -8 && pos.z < -2) return world.remove(o);
+      if (!p || !p.width) return;
+      if (p.width === 40) o.material = texture('road', 16, 20);
+      else if (p.width === 5.8 && p.height === 0.02) o.material = texture('wood', 3, 3);
+      else if ((p.height === 3.5 || p.height === 1.5) && Math.min(p.width, p.depth) === 0.2)
+        o.material = texture('brick', Math.max(p.width, p.depth) / 1.5, p.height / 1.5);
+    });
+    world.fog = new THREE.Fog('#1a0b3b', 10, 55);
+
+    // sidewalks and cars
+    [-2.9, 2.9].forEach(function (x) { box(x,0.015,-9, 0.4,0.02,36, '#6c6c78'); });
+    [[1.8,-9,'#b3263c'], [-1.8,-18,'#1f6fb3']].forEach(function (c) {
+      var x = c[0], z = c[1];
+      solid(x,0.33,z, 0.9,0.32,1.9, c[2]);
+      solid(x,0.62,z+0.1, 0.8,0.28,0.9, '#15202e');
+      [-0.45,0.45].forEach(function (a) {
+        [-0.6,0.6].forEach(function (b) {
+          add(new THREE.CylinderGeometry(0.19,0.19,0.14,16), mat('#111111'), x+a,0.19,z+b)
+            .rotation.z = Math.PI/2;
+        });
+        box(x+a*0.6,0.38,z-0.96, 0.18,0.08,0.02, '#fff6c0');
+      });
+    });
+
+    // rain
+    var pts = [];
+    for (var i = 0; i < 700; i++) pts.push(Math.random()*30-15, Math.random()*12, Math.random()*40-28);
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.rain = new THREE.Points(rg, new THREE.PointsMaterial({color:'#9fc8ff', size:0.035}));
+    world.add(this.rain);
+
+    // furry round torso
+    var body = document.querySelector('#body');
+    body.innerHTML = '';
+    body.object3D.scale.x = body.object3D.scale.z = 1;
+    var core = add(new THREE.SphereGeometry(0.5,24,18), mat('#f28c28'), 0,0,0, body.object3D);
+    core.scale.set(0.24,1,0.2);
+    var fur = new THREE.InstancedMesh(new THREE.ConeGeometry(0.012,0.05,4), mat('#ffa443'), 260);
+    var d = new THREE.Object3D();
+    for (var k = 0; k < 260; k++) {
+      var y = 1 - 2*(k+0.5)/260, r = Math.sqrt(1-y*y), a = k*2.4;
+      var n = V(Math.cos(a)*r, y, Math.sin(a)*r);
+      d.position.set(n.x*0.125, n.y*0.5, n.z*0.105);
+      d.quaternion.setFromUnitVectors(V(0,1,0), V(n.x, n.y*0.3-0.4, n.z).normalize());
+      d.updateMatrix();
+      fur.setMatrixAt(k, d.matrix);
+    }
+    body.object3D.add(fur);
+
+    // doors: hold grip on a knob, then push or pull
+    this.doors = [];
+    [[-3.1,-5,1], [3.1,-5,-1], [-3.1,-13,1], [3.1,-13,-1]].forEach(function (b) {
+      var hinge = new THREE.Group();
+      hinge.position.set(b[0], 0, b[1]-0.8);
+      world.add(hinge);
+      box(0,1,0.8, 0.09,1.98,1.58, '#5b3a26', hinge);
+      [0.55,1.45].forEach(function (y) { box(0,y,0.8, 0.11,0.7,1.2, '#6f4930', hinge); });
+      var knobs = [-0.11,0.11].map(function (x) {
+        return add(new THREE.SphereGeometry(0.06,16,12), mat('#ffd54a'), x,0.45,1.4, hinge);
+      });
+      var door = {hinge: hinge, knobs: knobs, dir: b[2], angle: 0, hand: null,
+        box: aabb(b[0],1,b[1], 0.1,2,1.6)};
+      game.boxes.push(door.box);
+      self.doors.push(door);
+    });
+    game.hands.forEach(function (h) {
+      h.el.addEventListener('gripdown', function () {
+        var p = h.el.object3D.position.clone().add(game.el.object3D.position);
+        self.doors.forEach(function (door) {
+          door.hinge.updateMatrixWorld(true);
+          if (door.knobs.some(function (k) { return k.getWorldPosition(V(0,0,0)).distanceTo(p) < 0.2; })) {
+            door.hand = h;
+            h.anchor = null;
+            var i = game.boxes.indexOf(door.box);
+            if (i >= 0) game.boxes.splice(i, 1);
+          }
+        });
+      });
+      h.el.addEventListener('gripup', function () {
+        self.doors.forEach(function (door) {
+          if (door.hand !== h) return;
+          door.hand = null;
+          if (door.angle < 0.15) {
+            door.angle = door.hinge.rotation.y = 0;
+            game.boxes.push(door.box);
+          }
+        });
+      });
+    });
+
+    // two new apartment floors
+    [3.7, 7.3].forEach(function (y, i) {
+      var wall = ['#31566b','#4d6b45'][i];
+      solid(-8.9,y+1.7,-5, 0.2,3.4,6, wall);
+      solid(-3.1,y+1.7,-5, 0.2,3.4,6, wall);
+      solid(-6,y+1.7,-7.9, 6,3.4,0.2, wall);
+      solid(-6,y+1.7,-2.1, 6,3.4,0.2, wall);
+      solid(-6,y+3.5,-5, 6,0.2,6, '#26223a');
+      add(new THREE.BoxGeometry(5.6,0.02,5.6), texture('wood',3,3), -6,y+0.02,-5);
+      box(-6.5,y+0.04,-4, 2.4,0.02,1.8, ['#c9486b','#d98a2b'][i]);
+      solid(-8.3,y+0.22,-4, 0.8,0.44,1.8, ['#a44c70','#3f7fb3'][i]);
+      solid(-8.65,y+0.65,-4, 0.12,0.45,1.8, '#3a2638');
+      box(-6,y+1.6,-2.22, 1.8,1,0.03, '#0d1638');
+      for (var j = 0; j < 12; j++) {
+        var lit = box(-6.75+(j%6)*0.3, y+1.35+Math.floor(j/6)*0.4, -2.25, 0.12,0.2,0.01, '#000000');
+        lit.material.emissive.set(j%3 ? '#ffd98a' : '#ff2bd6');
+      }
+      box(-6,y+3.35,-5, 1.4,0.05,0.4, '#fff1d0').material.emissive.set('#fff1d0');
+    });
+
+    // elevator: touch a button with your paw
+    this.buttons = [];
+    this.ride = null;
+    [0, 3.7, 7.3].forEach(function (y) {
+      box(-4,y+0.03,-7, 1.3,0.02,1.3, '#8a93a0');
+      box(-4,y+1,-7.72, 1.3,2,0.05, '#5d6875');
+      [-4.67,-3.33].forEach(function (x) { box(x,y+1,-7.4, 0.05,2,0.6, '#77828f'); });
+      [0, 3.7, 7.3].forEach(function (to, f) {
+        var at = V(-4, y+0.22+f*0.18, -7.65);
+        var b = box(at.x,at.y,at.z, 0.12,0.12,0.06, '#222222');
+        b.material.emissive.set(['#00e5ff','#fcee09','#ff2bd6'][f]);
+        var t = document.createElement('a-text');
+        t.setAttribute('value', String(f+1));
+        t.setAttribute('width', 3);
+        t.setAttribute('position', '-3.88 ' + at.y + ' -7.62');
+        scene.appendChild(t);
+        self.buttons.push({at: at, to: to});
+      });
+    });
+  },
+
+  tick: function (time, ms) {
+    var game = this.game, rig = game.el.object3D.position, self = this;
+    var dt = Math.min(ms/1000, 0.05);
+    this.rain.position.y = -((time*0.006) % 4);
+    this.doors.forEach(function (door) {
+      if (!door.hand) return;
+      var p = door.hand.el.object3D.position.clone().add(rig);
+      var a = Math.atan2(-door.dir*(p.x - door.hinge.position.x), p.z - door.hinge.position.z);
+      door.angle = Math.max(0, Math.min(1.7, a));
+      door.hinge.rotation.y = -door.dir*door.angle;
+    });
+    if (this.ride) {
+      var r = this.ride;
+      var step = 2*dt;
+      r.y += Math.max(-step, Math.min(step, r.to - r.y));
+      rig.set(r.x, r.y, r.z);
+      game.vel.set(0,0,0);
+      game.hands.forEach(function (h) { h.anchor = null; });
+      if (r.y === r.to) this.ride = null;
+      return;
+    }
+    game.hands.forEach(function (h) {
+      var p = h.el.object3D.position.clone().add(rig);
+      self.buttons.forEach(function (b) {
+        if (!self.ride && p.distanceTo(b.at) < 0.11 && Math.abs(b.to - rig.y) > 0.5)
+          self.ride = {x: rig.x, y: rig.y, z: rig.z, to: b.to};
+      });
+    });
+  }
+});
+
+(function start() {
+  var rig = document.querySelector('#rig');
+  if (!rig.components.gtag || !rig.components.gtag.boxes) return setTimeout(start, 300);
+  setTimeout(function () {
+    document.querySelector('a-scene').setAttribute('upgrade', '');
+  }, 500);
+})();
+</script>
 </body>
 </html>
