@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Neon City</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script>
+AFRAME.registerComponent('gtag', {
+  init: function () {
+    // x, y, z, width, height, depth, color
+    var list = [
+      [0,-0.5,0, 30,1,30, '#1b1036'],
+      [0,0.5,-4, 2,1,2, '#ff2bd6'],
+      [3,1,-6, 2,2,2, '#00e5ff'],
+      [-3,1.5,-7, 2,3,2, '#fcee09'],
+      [0,2,-11, 8,4,1, '#7a3cff'],
+      [0,3,-15.5, 32,6,1, '#2a1a5e'],
+      [0,3,15.5, 32,6,1, '#2a1a5e'],
+      [-15.5,3,0, 1,6,30, '#3a1a6e'],
+      [15.5,3,0, 1,6,30, '#3a1a6e']
+    ];
+    var scene = this.el.sceneEl;
+    this.boxes = list.map(function (b) {
+      var e = document.createElement('a-box');
+      e.setAttribute('position', b[0]+' '+b[1]+' '+b[2]);
+      e.setAttribute('width', b[3]);
+      e.setAttribute('height', b[4]);
+      e.setAttribute('depth', b[5]);
+      e.setAttribute('material', 'shader: flat; color: '+b[6]);
+      scene.appendChild(e);
+      var c = new THREE.Vector3(b[0],b[1],b[2]);
+      var h = new THREE.Vector3(b[3],b[4],b[5]).multiplyScalar(0.5);
+      return new THREE.Box3(c.clone().sub(h), c.clone().add(h));
+    });
+    this.hands = ['#left','#right'].map(function (id) {
+      return {el: document.querySelector(id), anchor: null, normal: null};
+    });
+    this.head = document.querySelector('#head');
+    this.vel = new THREE.Vector3();
+  },
+
+  touch: function (p, R) {
+    for (var i = 0; i < this.boxes.length; i++) {
+      var box = this.boxes[i];
+      var c = box.clampPoint(p, new THREE.Vector3());
+      var d = c.distanceTo(p);
+      if (d >= R) continue;
+      var n = new THREE.Vector3();
+      if (d > 0) {
+        n.subVectors(p, c).divideScalar(d);
+      } else {
+        var best = Infinity;
+        ['x','y','z'].forEach(function (a) {
+          [[box.min[a],-1],[box.max[a],1]].forEach(function (f) {
+            var gap = Math.abs(p[a] - f[0]);
+            if (gap < best) {
+              best = gap;
+              n.set(0,0,0)[a] = f[1];
+              c.copy(p)[a] = f[0];
+            }
+          });
+        });
+      }
+      return {point: c.addScaledVector(n, R), normal: n};
+    }
+    return null;
+  },
+
+  tick: function (time, ms) {
+    if (!this.el.sceneEl.is('vr-mode')) return;
+    var dt = Math.min(ms / 1000, 0.05);
+    var rig = this.el.object3D.position;
+    var move = new THREE.Vector3();
+    var count = 0;
+    var self = this;
+    this.hands.forEach(function (h) {
+      var local = h.el.object3D.position;
+      var step = local.clone().sub(h.last || local);
+      h.last = local.clone();
+      var p = local.clone().add(rig);
+
+      // let go when lifting away
+      if (h.anchor && (step.dot(h.normal) > 0.001 ||
+          p.distanceTo(h.anchor) > 0.4)) h.anchor = null;
+
+      if (!h.anchor) {
+        var hit = self.touch(p, 0.08);
+        if (hit && step.dot(hit.normal) <= 0.001) {
+          h.anchor = hit.point;
+          h.normal = hit.normal;
+        }
+      }
+      if (h.anchor) {
+        move.add(h.anchor.clone().sub(p));
+        count++;
+      }
+    });
+    if (count) {
+      move.divideScalar(count);
+      rig.add(move);
+      this.vel.lerp(move.divideScalar(dt), 0.35).clampLength(0, 7);
+    } else {
+      this.vel.y -= 9.8 * dt;
+      rig.addScaledVector(this.vel, dt);
+    }
+
+    // keep your body out of blocks and walls
+    var body = this.head.object3D.position.clone().add(rig);
+    body.y -= 0.2;
+    var hit = this.touch(body, 0.25);
+    if (hit) {
+      rig.add(hit.point.sub(body));
+      var into = this.vel.dot(hit.normal);
+      if (into < 0) this.vel.addScaledVector(hit.normal, -into);
+    }
+
+    if (rig.y < 0) {
+      rig.y = 0;
+      this.vel.set(0,0,0);
+    }
+  }
+});
+</script>
+</head>
+<body>
+<a-scene>
+  <a-sky color="#0b0420"></a-sky>
+  <a-entity id="rig" gtag>
+    <a-entity id="head" camera look-controls position="0 1.6 0"></a-entity>
+    <a-entity id="left" oculus-touch-controls="hand: left; model: false">
+      <a-sphere radius="0.08" color="#00e5ff"></a-sphere>
+    </a-entity>
+    <a-entity id="right" oculus-touch-controls="hand: right; model: false">
+      <a-sphere radius="0.08" color="#ff2bd6"></a-sphere>
+    </a-entity>
+  </a-entity>
+</a-scene>
+</body>
+</html>
