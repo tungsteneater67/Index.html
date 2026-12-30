@@ -554,6 +554,7 @@ AFRAME.registerComponent('game', {
 })();
 </script>
 <script>
+<script>
 (function clinic() {
   var scene = document.querySelector('a-scene');
   var game = scene.components.game;
@@ -581,7 +582,87 @@ AFRAME.registerComponent('game', {
   var white = '#dfe8ee', dark = '#232a33', metal = '#8d99a6', cyan = '#00e5ff';
 
   // floor tiles
-  for (var i = 0; i < 8; i++) for (var j = 0; j
+  for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) {
+    box(-8.45 + i * 0.7, 0.025, -15.45 + j * 0.7, 0.68, 0.01, 0.68,
+      (i + j) % 2 ? '#c3ced6' : '#9eabb6');
+  }
+  // wall panels with light strips
+  for (var x = -8.35; x < -3.4; x += 0.94) {
+    [-15.79, -10.21].forEach(function (z) {
+      box(x, 1.75, z, 0.9, 3.4, 0.01, white);
+      box(x, 2.7, z, 0.9, 0.04, 0.03, cyan, true);
+    });
+  }
+  for (var z = -15.3; z < -10.5; z += 0.94) box(-8.797, 1.75, z, 0.006, 3.4, 0.9, white);
+
+  // display cases of cyber arms and eyes
+  [-7.6, -5.9].forEach(function (x) {
+    box(x, 0.4, -15.55, 1.4, 0.8, 0.45, dark);
+    box(x, 1.85, -15.74, 1.4, 1.1, 0.04, '#0b1a26');
+    box(x, 2.42, -15.6, 1.4, 0.05, 0.35, cyan, true);
+    solid(x, 0.4, -15.55, 1.4, 0.8, 0.45);
+    [-0.4, 0, 0.4].forEach(function (o) {
+      var top = V(x + o, 2.3, -15.62), elbow = V(x + o + 0.07, 1.95, -15.6);
+      var wrist = V(x + o - 0.03, 1.6, -15.56);
+      rod(top, elbow, 0.055, metal);
+      rod(elbow, wrist, 0.042, dark);
+      ball(elbow.x, elbow.y, elbow.z, 0.06, cyan, true);
+      box(wrist.x, 1.53, -15.56, 0.09, 0.11, 0.05, metal);
+      for (var f = -1; f < 2; f++) {
+        rod(V(wrist.x + f * 0.03, 1.48, -15.56), V(wrist.x + f * 0.045, 1.38, -15.54), 0.011, metal);
+      }
+      ball(x + o, 0.9, -15.5, 0.08, '#f4f4f4');
+      ball(x + o, 0.9, -15.43, 0.035, o ? '#ff2bd6' : cyan, true);
+    });
+  });
+
+  // robot surgery arm
+  var joints = [V(-7.6, 0, -12.1), V(-7.6, 1.2, -12.1), V(-7.3, 1.75, -12.5), V(-6.95, 1.35, -12.85)];
+  for (var k = 0; k < 3; k++) {
+    rod(joints[k], joints[k + 1], 0.07 - k * 0.015, white);
+    ball(joints[k + 1].x, joints[k + 1].y, joints[k + 1].z, 0.085, dark);
+  }
+  [-0.06, 0, 0.06].forEach(function (o) {
+    rod(joints[3], V(-6.95 + o, 1.12, -12.95), 0.01, metal);
+  });
+  ball(-6.95, 1.12, -12.95, 0.02, '#ff3355', true);
+  solid(-7.6, 0.6, -12.1, 0.2, 1.2, 0.2);
+
+  // ceiling cables
+  [[-8, -14], [-5, -15], [-5.2, -11], [-7.8, -11.2]].forEach(function (c, n) {
+    var curve = new THREE.QuadraticBezierCurve3(V(c[0], 3.5, c[1]),
+      V((c[0] - 6.8) / 2, 2.2, (c[1] - 13) / 2), V(-6.8, 3.45, -13));
+    add(new THREE.TubeGeometry(curve, 20, 0.018, 6), n % 2 ? '#111111' : '#7a1f4b', 0, 0, 0);
+  });
+
+  // reception counter
+  box(-4.6, 0.45, -10.7, 1.6, 0.9, 0.5, dark);
+  box(-4.6, 0.92, -10.7, 1.7, 0.05, 0.6, white);
+  box(-4.6, 0.6, -10.96, 1.4, 0.05, 0.02, cyan, true);
+  solid(-4.6, 0.47, -10.7, 1.7, 0.95, 0.6);
+
+  // heart monitor
+  box(-4.3, 1.8, -15.74, 1, 0.65, 0.06, dark);
+  var cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 160;
+  var g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv), t = 0;
+  var screen = add(new THREE.PlaneGeometry(0.92, 0.57), '#ffffff', -4.3, 1.8, -15.7, true);
+  screen.material.map = tex;
+  setInterval(function () {
+    g.fillStyle = '#03140f';
+    g.fillRect(0, 0, 256, 160);
+    g.strokeStyle = '#39ffb0';
+    g.lineWidth = 3;
+    g.beginPath();
+    for (var x = 0; x < 256; x += 4) {
+      var p = (x + t) % 96;
+      g.lineTo(x, 90 - (p === 40 ? 55 : p === 44 ? -25 : 0));
+    }
+    g.stroke();
+    tex.needsUpdate = true;
+    t += 8;
+  }, 120);
+})();
 </script>                                  
 </body>
 </html>
