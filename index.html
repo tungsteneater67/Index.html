@@ -111,14 +111,14 @@ AFRAME.registerComponent('game', {
           });
         }
       }
-      var hinge = new THREE.Group();
-      hinge.position.set(front-dir*0.2, 0, cz-0.8);
+      var hinge = new 
+      hinge.position.set(front, 0, cz-0.8);
       world.add(hinge);
       box(0,1,0.8, 0.09,1.98,1.58, '#5b3a26', hinge);
       [0.55,1.45].forEach(function (y) { box(0,y,0.8, 0.11,0.7,1.2, '#6f4930', hinge); });
       var knobs = [-0.11,0.11].map(function (x) { return ball(x,0.45,1.4, 0.06, '#ffd54a', hinge); });
       var door = {hinge:hinge, knobs:knobs, dir:dir, angle:0, hand:null,
-        box: aabb(front-dir*0.2,1,cz, 0.1,2,1.6)};
+        box: aabb(front,1,cz, 0.1,2,1.6)};
       boxes.push(door.box);
       self.doors.push(door);
     }
