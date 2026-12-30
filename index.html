@@ -555,6 +555,15 @@ AFRAME.registerComponent('game', {
 </script>
 <script>
 <script>
+window.addEventListener('error', function (e) {
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;bottom:80px;left:10px;right:10px;' +
+    'z-index:9999;background:#900;color:#fff;padding:10px;font:18px sans-serif';
+  d.textContent = 'Error on line ' + e.lineno + ': ' + e.message;
+  document.body.appendChild(d);
+});
+</script>
+  <script>
 (function clinic() {
   var scene = document.querySelector('a-scene');
   var game = scene.components.game;
