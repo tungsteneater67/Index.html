@@ -553,5 +553,34 @@ AFRAME.registerComponent('game', {
   };
 })();
 </script>
+<script>
+(function clinic() {
+  var scene = document.querySelector('a-scene');
+  var game = scene.components.game;
+  if (!game || !game.built) return setTimeout(clinic, 500);
+  var world = scene.object3D;
+  function V(x, y, z) { return new THREE.Vector3(x, y, z); }
+  function add(geo, color, x, y, z, shine) {
+    var M = shine ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+    var m = new THREE.Mesh(geo, new M({color: color}));
+    m.position.set(x, y, z);
+    world.add(m);
+    return m;
+  }
+  function box(x, y, z, w, h, d, c, s) { return add(new THREE.BoxGeometry(w, h, d), c, x, y, z, s); }
+  function ball(x, y, z, r, c, s) { return add(new THREE.SphereGeometry(r, 16, 12), c, x, y, z, s); }
+  function rod(a, b, r, c) {
+    var line = b.clone().sub(a);
+    var m = add(new THREE.CylinderGeometry(r, r, line.length(), 10), c,
+      (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), line.normalize());
+  }
+  function solid(x, y, z, w, h, d) {
+    game.boxes.push(new THREE.Box3().setFromCenterAndSize(V(x, y, z), V(w, h, d)));
+  }
+  var white = '#dfe8ee', dark = '#232a33', metal = '#8d99a6', cyan = '#00e5ff';
+
+  // floor tiles
+  for (var i = 0; i < 8; i++) for (var j = 0; j
 </body>
 </html>
