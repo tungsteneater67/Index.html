@@ -910,5 +910,279 @@ AFRAME.registerComponent('game', {
   scene.setAttribute('wares', '');
 })();
 </script>
+<script>
+(function chromeCity() {
+  var scene = document.querySelector('a-scene');
+  var game = scene.components.game;
+  if (!game || !game.built) return setTimeout(chromeCity, 500);
+  var world = scene.object3D;
+  function V(x, y, z) { return new THREE.Vector3(x, y, z); }
+  function add(geo, c, x, y, z, p, glow) {
+    var M = glow ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+    var m = new THREE.Mesh(geo, new M({color: c}));
+    m.position.set(x, y, z);
+    (p || world).add(m);
+    return m;
+  }
+  function box(x,y,z,w,h,d,c,p,g) { return add(new THREE.BoxGeometry(w,h,d), c, x,y,z, p, g); }
+  function cyl(x,y,z,r,h,c,p,g) { return add(new THREE.CylinderGeometry(r,r,h,12), c, x,y,z, p, g); }
+  function sign(text, w, h, color, tall) {
+    var cv = document.createElement('canvas');
+    cv.width = tall ? 128 : 512;
+    cv.height = tall ? 512 : 128;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#0a0714';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = color;
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, cv.width - 12, cv.height - 12);
+    g.fillStyle = g.shadowColor = color;
+    g.shadowBlur = 16;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    var size = tall ? Math.min(90, 470 / text.length) : 64;
+    g.font = 'bold ' + size + 'px sans-serif';
+    if (tall) text.split('').forEach(function (ch, n) {
+      g.fillText(ch, 64, 256 + (n - (text.length - 1) / 2) * size);
+    });
+    else g.fillText(text, 256, 66, 480);
+    var t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({map: t, fog: false}));
+  }
+  function place(m, x, y, z, turn) {
+    m.position.set(x, y, z);
+    m.rotation.y = turn;
+    world.add(m);
+  }
+
+  // ---------- building exteriors ----------
+  world.children.forEach(function (o) {
+    var p = o.geometry && o.geometry.parameters;
+    if (p && ((p.width === 5.6 && p.depth === 5.6 && p.height > 1) ||
+        (p.width === 0.04 && p.height === 0.7))) o.visible = false;
+  });
+  [].forEach.call(scene.querySelectorAll('a-text'), function (t) {
+    if (['APARTMENT','NOODLE BAR','CYBER CLINIC','ARCADE'].indexOf(t.getAttribute('value')) >= 0)
+      t.setAttribute('visible', false);
+  });
+  var lit = {'#ffd98a': [], '#58c8ff': [], '#1a2540': []}, beacons = [];
+  function win(x, y, z, w, d) {
+    lit[Object.keys(lit)[Math.random() * 3 | 0]].push([x, y, z, w, d]);
+  }
+  [[-6,-5,1,'STARLING FLATS','ROOMS','#ff2bd6','#3b2a4e',10.9],
+   [6,-5,-1,'NOODLE BAR','RAMEN','#fcee09','#4a2a2a',3.7],
+   [-6,-13,1,'CHROME CLINIC','IMPLANTS','#00e5ff','#2a3a48',3.7],
+   [6,-13,-1,'ARCADE','PLAY','#9d4bff','#2c2150',3.7]].forEach(function (b, i) {
+    var cx = b[0], cz = b[1], dir = b[2], neon = b[5];
+    var front = cx + dir * 2.9, face = front + dir * 0.12, y = b[7];
+    (i ? [[5.4,2.8], [4.3,2.2 + i*0.8], [2.8,1.8]] : [[3.6,1.8]]).forEach(function (t) {
+      var w = t[0], h = t[1], x = cx - dir * (5.4 - w) / 4;
+      box(x, y + h/2, cz, w, h, w, b[6]);
+      box(x, y + h, cz, w + 0.25, 0.14, w + 0.25, '#14121f');
+      box(x + dir*(w/2 + 0.14), y + h, cz, 0.04, 0.05, w, neon, null, true);
+      for (var wy = y + 0.6; wy < y + h - 0.3; wy += 0.8)
+        for (var o = -w/2 + 0.6; o < w/2 - 0.4; o += 0.9) {
+          win(x + dir*(w/2 + 0.02), wy, cz + o, 0.03, 0.55);
+          win(x + o, wy, cz + w/2 + 0.02, 0.55, 0.03);
+          win(x + o, wy, cz - w/2 - 0.02, 0.55, 0.03);
+        }
+      y += h;
+    });
+    var rx = cx - dir * 0.65;
+    if (i % 2) {
+      cyl(rx, y + 1.1, cz, 0.6, 0.9, '#6b4128');
+      add(new THREE.ConeGeometry(0.68, 0.4, 12), '#3a2a22', rx, y + 1.75, cz);
+      [-0.4,0.4].forEach(function (a) {
+        [-0.4,0.4].forEach(function (c) { cyl(rx + a, y + 0.35, cz + c, 0.04, 0.7, '#55556a'); });
+      });
+    } else {
+      cyl(rx, y + 1.2, cz, 0.04, 2.4, '#8a93a0');
+      box(rx, y + 1.8, cz, 0.04, 0.04, 0.9, '#8a93a0');
+      beacons.push(add(new THREE.SphereGeometry(0.09, 8, 6), '#ff2244', rx, y + 2.45, cz, null, true));
+    }
+    box(rx, y + 0.3, cz + 0.9, 0.7, 0.45, 0.5, '#9aa3ad');
+    box(face + dir*0.06, 3.62, cz, 0.3, 0.2, 6.3, '#14121f');
+    [-2.95,2.95].forEach(function (o) { box(face, 1.75, cz + o, 0.18, 3.5, 0.18, '#14121f'); });
+    cyl(face + dir*0.08, 1.75, cz + 2.65, 0.05, 3.5, '#77828f');
+    box(front + dir*0.45, 2.3, cz, 0.65, 0.05, 2.1, neon).rotation.z = -dir * 0.25;
+    place(sign(b[3], 2.6, 0.65, neon), face + dir*0.06, 2.85, cz, dir * Math.PI / 2);
+    [0, Math.PI].forEach(function (r) {
+      place(sign(b[4], 0.45, 1.8, neon, true), face + dir*0.35, 4.3, cz - 2.5 + (r ? -0.02 : 0.02), r);
+    });
+    if (i === 3) place(sign('NEON NINES', 3.4, 1, '#ff2bd6'), front - dir*0.1, 7.1, cz, dir * Math.PI / 2);
+  });
+  Object.keys(lit).forEach(function (c) {
+    var m = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshBasicMaterial({color: c}), lit[c].length);
+    var o = new THREE.Object3D();
+    lit[c].forEach(function (a, n) {
+      o.position.set(a[0], a[1], a[2]);
+      o.scale.set(a[3], 0.45, a[4]);
+      o.updateMatrix();
+      m.setMatrixAt(n, o.matrix);
+    });
+    world.add(m);
+  });
+
+  // ---------- sky ----------
+  var pts = [];
+  for (var n = 0; n < 400; n++) pts.push(Math.random()*120 - 60, 20 + Math.random()*30, Math.random()*120 - 68);
+  var sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  world.add(new THREE.Points(sg, new THREE.PointsMaterial({color: '#ffffff', size: 0.15, fog: false})));
+  var cars = [0,1,2,3,4].map(function (n) {
+    var car = new THREE.Group();
+    world.add(car);
+    box(0,0,0, 1.4,0.3,0.6, '#2a2a3a', car);
+    box(0.72,0,0, 0.06,0.12,0.5, '#fff6c0', car, true);
+    box(-0.72,0,0, 0.06,0.12,0.5, '#ff2244', car, true);
+    car.position.set(0, 14 + n*1.7, -2 - n*4);
+    car.rotation.y = n % 2 ? Math.PI : 0;
+    return car;
+  });
+  [-2,-9,-16,-23].forEach(function (z) {
+    var curve = new THREE.QuadraticBezierCurve3(V(-3.1,5.6,z), V(0,4.4,z - 0.5), V(3.1,5.3,z - 1));
+    add(new THREE.TubeGeometry(curve, 16, 0.015, 5), '#08080c', 0,0,0);
+  });
+
+  // ---------- chrome menu ----------
+  var PARTS = {
+    ARMS: [['claws','GRIP CLAWS','Hold grip to hang'], ['plate','NEON PLATING','Arms lit']],
+    LEGS: [['pistons','SPRINT PISTONS','Longer leaps'], ['hover','HOVER COILS','Hold X to hover']],
+    EYES: [['night','NIGHT OPTICS','Fog cleared'], ['hud','SPEED HUD','Speed shown']],
+    SPINE: [['jet','JET SPINE','Y to jet up'], ['glow','GLOW SPINE','Spine lit']]
+  };
+  var on = {}, parts = {}, hud = null, buttons = [], menu = new THREE.Group();
+  menu.visible = false;
+  world.add(menu);
+  var light = new THREE.HemisphereLight('#ffffff', '#8888aa', 0);
+  world.add(light);
+
+  function looks(id) {
+    var out = [];
+    game.hands.forEach(function (h) {
+      if (id === 'claws') [-0.032,0,0.032].forEach(function (x) {
+        var c = add(new THREE.ConeGeometry(0.007,0.055,8), '#dfe8ee', x,-0.006,-0.11, h.el.object3D, true);
+        c.rotation.x = -Math.PI / 2;
+        out.push(c);
+      });
+      if (id === 'plate') out.push(cyl(0,0,0, 0.034,0.55, '#00e5ff', h.arm, true));
+    });
+    [-0.11,0.11].forEach(function (x) {
+      if (id === 'pistons') out.push(box(x,-0.32,-0.03, 0.12,0.06,0.17, '#fcee09', game.body, true));
+      if (id === 'hover') out.push(box(x,-0.47,-0.11, 0.11,0.04,0.17, '#ff2bd6', game.body, true));
+      if (id === 'jet') out.push(box(x*0.6,0.2,0.12, 0.05,0.2,0.05, '#ff7a1a', game.body, true));
+    });
+    if (id === 'glow') for (var n = 0; n < 6; n++)
+      out.push(box(0, 0.3 - n*0.12, 0.115, 0.04,0.07,0.03, '#39ffb0', game.body, true));
+    if (id === 'hud') {
+      hud = document.createElement('a-text');
+      hud.setAttribute('align', 'center');
+      hud.setAttribute('width', 0.7);
+      hud.setAttribute('position', '0 -0.14 -0.5');
+      document.querySelector('#head').appendChild(hud);
+    }
+    if (id === 'night') { world.fog.near = 200; world.fog.far = 300; light.intensity = 1; }
+    return out;
+  }
+  function toggle(id) {
+    if (!on[id]) { parts[id] = looks(id); on[id] = true; return; }
+    parts[id].forEach(function (m) { m.parent.remove(m); });
+    if (id === 'hud') { hud.parentNode.removeChild(hud); hud = null; }
+    if (id === 'night') { world.fog.near = 10; world.fog.far = 55; light.intensity = 0; }
+    on[id] = false;
+  }
+  function show(part, note) {
+    buttons.forEach(function (b) { menu.remove(b); b.material.map.dispose(); });
+    var rows = part ? PARTS[part].map(function (w) {
+      return [(on[w[0]] ? '[ON] ' : '') + w[1], function () {
+        toggle(w[0]);
+        show(part, on[w[0]] ? w[2] : 'Removed');
+      }];
+    }).concat([['< BACK', function () { show(); }]])
+      : Object.keys(PARTS).map(function (k) { return [k, function () { show(k); }]; })
+          .concat([['CLOSE', function () { menu.visible = false; }]]);
+    rows.unshift([note || part || 'PICK A BODY PART']);
+    buttons = rows.map(function (r, n) {
+      var m = sign(r[0], 0.3, 0.075, r[1] ? '#00e5ff' : '#fcee09');
+      m.material.depthTest = false;
+      m.renderOrder = 999;
+      m.position.y = ((rows.length - 1) / 2 - n) * 0.085;
+      m.userData.go = r[1];
+      menu.add(m);
+      return m;
+    });
+  }
+
+  // ---------- controls ----------
+  var zone = new THREE.Box3(V(-8,0,-13.7), V(-5.8,1.3,-12.3));
+  var hang = null, hoverUntil = 0, jetUsed = false, wasOn = false, armed = [false,false], nextHud = 0;
+  function paw(h) { return h.el.object3D.position.clone().add(game.rig); }
+  game.hands[1].el.addEventListener('bbuttondown', function () {
+    if (!game.hands.some(function (h) { return zone.containsPoint(paw(h)); })) return;
+    var head = game.head.position.clone().add(game.rig);
+    var ahead = V(0,0,-1).applyQuaternion(game.head.quaternion).setY(0).normalize();
+    menu.position.copy(head).addScaledVector(ahead, 0.4);
+    menu.position.y = head.y - 0.08;
+    menu.rotation.y = Math.atan2(-ahead.x, -ahead.z);
+    menu.visible = true;
+    armed = [false,false];
+    show();
+  });
+  game.hands.forEach(function (h) {
+    h.el.addEventListener('gripdown', function () {
+      if (on.claws && game.touch(paw(h), 0.1)) hang = {h: h, at: game.rig.clone()};
+    });
+    h.el.addEventListener('gripup', function () { if (hang && hang.h === h) hang = null; });
+  });
+  var left = game.hands[0].el;
+  left.addEventListener('xbuttondown', function () { if (on.hover) hoverUntil = Date.now() + 2000; });
+  left.addEventListener('xbuttonup', function () { hoverUntil = 0; });
+  left.addEventListener('ybuttondown', function () {
+    if (on.jet && !jetUsed) { jetUsed = true; game.vel.y = 4; }
+  });
+
+  AFRAME.registerComponent('chromeshop', {
+    tick: function (time) {
+      cars.forEach(function (c, n) {
+        var x = (time * 0.001 * (2 + n) + n * 13) % 60 - 30;
+        c.position.x = n % 2 ? -x : x;
+      });
+      beacons.forEach(function (b) { b.visible = time % 1400 < 700; });
+      if (!scene.is('vr-mode')) return;
+      var anchored = game.hands.some(function (h) { return h.anchor; });
+      if (hang && on.claws && !game.ride) { game.rig.copy(hang.at); game.vel.set(0,0,0); }
+      else if (!anchored && !game.ride) {
+        if (wasOn && on.pistons) game.vel.multiplyScalar(1.35).clampLength(0, 9);
+        if (Date.now() < hoverUntil) game.vel.y = 0;
+      }
+      if (anchored) jetUsed = false;
+      wasOn = anchored;
+      if (hud && time > nextHud) {
+        nextHud = time + 250;
+        hud.setAttribute('value', 'SPEED ' + game.vel.length().toFixed(1));
+      }
+      if (!menu.visible) return;
+      if (menu.position.distanceTo(game.head.position.clone().add(game.rig)) > 1.5) menu.visible = false;
+      menu.updateMatrixWorld(true);
+      game.hands.forEach(function (h, i) {
+        var touched = null;
+        buttons.forEach(function (b) {
+          var l = b.worldToLocal(paw(h));
+          if (Math.abs(l.x) < 0.15 && Math.abs(l.y) < 0.04 && Math.abs(l.z) < 0.06) touched = b;
+        });
+        if (!touched) armed[i] = true;
+        else if (armed[i]) {
+          armed[i] = false;
+          if (touched.userData.go) touched.userData.go();
+        }
+      });
+    }
+  });
+  scene.setAttribute('chromeshop', '');
+})();
+</script>
 </body>
 </html>
