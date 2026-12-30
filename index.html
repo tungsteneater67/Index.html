@@ -111,7 +111,7 @@ AFRAME.registerComponent('game', {
           });
         }
       }
-      var hinge = new 
+      var hinge = new THREE.Group();
       hinge.position.set(front, 0, cz-0.8);
       world.add(hinge);
       box(0,1,0.8, 0.09,1.98,1.58, '#5b3a26', hinge);
