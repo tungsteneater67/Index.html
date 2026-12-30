@@ -821,5 +821,46 @@ window.addEventListener('error', function (e) {
   }, 50);
 })();
 </script>
+<script>
+(function chair() {
+  var scene = document.querySelector('a-scene');
+  var game = scene.components.game;
+  if (!game || !game.built) return setTimeout(chair, 500);
+  var TURN = 90;    // change to 0, 180 or 270 to face it another way
+  var LENGTH = 1.7; // bigger = larger chair
+
+  var credit = document.createElement('a-text');
+  credit.setAttribute('value', 'Surgery Chair by Lukas Bobor (CC BY), resized');
+  credit.setAttribute('align', 'center');
+  credit.setAttribute('width', 2.4);
+  credit.setAttribute('position', '-6.8 2.75 -15.7');
+  scene.appendChild(credit);
+
+  var el = document.createElement('a-entity');
+  el.addEventListener('model-loaded', function () {
+    // remove the old box chair
+    scene.object3D.children.forEach(function (o) {
+      var p = o.position, g = o.geometry;
+      if (!g || p.x < -8 || p.x > -5.9 || p.z < -13.5 || p.z > -12.5 ||
+          p.y < 0.1 || p.y > 1.2) return;
+      if (g.type === 'BoxGeometry' || g.type === 'ExtrudeGeometry' ||
+          g.parameters.radiusTop === 0.1) o.visible = false;
+    });
+    var model = el.getObject3D('mesh');
+    model.rotation.y = TURN * Math.PI / 180;
+    model.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(model);
+    var size = box.getSize(new THREE.Vector3());
+    var mid = box.getCenter(new THREE.Vector3());
+    var s = LENGTH / Math.max(size.x, size.z);
+    el.object3D.scale.set(s, s, s);
+    el.object3D.position.set(-6.9 - mid.x * s, 0.03 - box.min.y * s, -13 - mid.z * s);
+  });
+  el.addEventListener('model-error', function () {
+    credit.setAttribute('value', 'Chair.glb did not load');
+  });
+  el.setAttribute('gltf-model', 'url(Chair.glb)');
+  scene.appendChild(el);
+})();
 </body>
 </html>
