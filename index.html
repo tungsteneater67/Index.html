@@ -862,5 +862,18 @@ window.addEventListener('error', function (e) {
   el.setAttribute('gltf-model', 'url(Chair.glb)');
   scene.appendChild(el);
 })();
+<script>
+(function () {
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:120px;left:10px;z-index:9999;' +
+    'background:#000;color:#fff;padding:10px;font:20px sans-serif';
+  document.body.appendChild(box);
+  setInterval(function () {
+    var el = document.querySelector('[gltf-model]');
+    box.textContent = !el ? 'Chair code is not running' :
+      el.getObject3D('mesh') ? 'Chair loaded' : 'Chair has not loaded';
+  }, 2000);
+})();
+</script>
 </body>
 </html>
