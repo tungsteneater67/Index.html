@@ -545,5 +545,13 @@ AFRAME.registerComponent('game', {
   });
 })();
 </script>
+<script>
+(function () {
+  var load = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, done, progress, fail) {
+    return load.call(this, url.replace('.jpg.jpg', '.JPG'), done, progress, fail);
+  };
+})();
+</script>
 </body>
 </html>
